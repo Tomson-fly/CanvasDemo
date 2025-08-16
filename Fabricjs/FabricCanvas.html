@@ -1,0 +1,890 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Fabric.js Canvas 操作示例</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/fabric.js/5.3.0/fabric.min.js"></script>
+    <style>
+      body {
+        margin: 0;
+        padding: 20px;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        font-family: "Arial", sans-serif;
+        min-height: 100vh;
+      }
+
+      .container {
+        max-width: 1200px;
+        margin: 0 auto;
+        background: white;
+        border-radius: 15px;
+        padding: 30px;
+        box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+      }
+
+      h1 {
+        text-align: center;
+        color: #333;
+        margin-bottom: 30px;
+        font-size: 2.5em;
+        text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.1);
+      }
+
+      .toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 15px;
+        margin-bottom: 20px;
+        padding: 20px;
+        background: #f8f9fa;
+        border-radius: 10px;
+        box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.1);
+      }
+
+      .btn-group {
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+      }
+
+      .btn-group label {
+        font-weight: bold;
+        color: #555;
+        font-size: 0.9em;
+      }
+
+      button,
+      input[type="color"],
+      input[type="range"],
+      input[type="file"] {
+        padding: 10px 15px;
+        border: none;
+        border-radius: 8px;
+        cursor: pointer;
+        font-size: 14px;
+        transition: all 0.3s ease;
+      }
+
+      button {
+        background: linear-gradient(145deg, #4caf50, #45a049);
+        color: white;
+        box-shadow: 0 4px 8px rgba(76, 175, 80, 0.3);
+      }
+
+      button:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 6px 12px rgba(76, 175, 80, 0.4);
+      }
+
+      button:active {
+        transform: translateY(0);
+      }
+
+      button.danger {
+        background: linear-gradient(145deg, #f44336, #da190b);
+        box-shadow: 0 4px 8px rgba(244, 67, 54, 0.3);
+      }
+
+      button.info {
+        background: linear-gradient(145deg, #2196f3, #0b7dda);
+        box-shadow: 0 4px 8px rgba(33, 150, 243, 0.3);
+      }
+
+      input[type="color"] {
+        width: 50px;
+        height: 40px;
+        border: 2px solid #ddd;
+      }
+
+      input[type="range"] {
+        width: 120px;
+      }
+
+      .canvas-container {
+        text-align: center;
+        margin-top: 20px;
+      }
+
+      #canvas {
+        border: 3px solid #ddd;
+        border-radius: 10px;
+        box-shadow: 0 10px 20px rgba(0, 0, 0, 0.1);
+      }
+
+      .properties-panel {
+        margin-top: 20px;
+        padding: 20px;
+        background: #f8f9fa;
+        border-radius: 10px;
+        display: none;
+      }
+
+      .properties-panel.active {
+        display: block;
+      }
+
+      .property-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 15px;
+      }
+
+      .property-row label {
+        min-width: 80px;
+        font-weight: bold;
+        color: #555;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <h1>🎨 Fabric.js Canvas 交互式画板</h1>
+
+      <div class="toolbar">
+        <div class="btn-group">
+          <label>基本形状</label>
+          <button onclick="addRectangle()">添加矩形</button>
+          <button onclick="addCircle()">添加圆形</button>
+          <button onclick="addTriangle()">添加三角形</button>
+        </div>
+
+        <div class="btn-group">
+          <label>文字工具</label>
+          <button onclick="addText()">添加文字</button>
+          <input
+            type="text"
+            id="textInput"
+            placeholder="输入文字"
+            style="width: 150px"
+          />
+        </div>
+
+        <div class="btn-group">
+          <label>颜色设置</label>
+          <input
+            type="color"
+            id="fillColor"
+            value="#ff6b6b"
+            onchange="changeFillColor()"
+          />
+          <input
+            type="color"
+            id="strokeColor"
+            value="#4ecdc4"
+            onchange="changeStrokeColor()"
+          />
+        </div>
+
+        <div class="btn-group">
+          <label>画笔工具</label>
+          <button onclick="enableDrawing()" id="drawBtn">自由画笔</button>
+          <button onclick="enableSprayBrush()" id="sprayBtn">喷枪画笔</button>
+          <button onclick="enableMosaicBrush()" id="mosaicBtn">
+            马赛克画笔
+          </button>
+          <button onclick="enableArrowTool()" id="arrowBtn">箭头直线</button>
+          <input
+            type="range"
+            id="brushSize"
+            min="1"
+            max="50"
+            value="5"
+            onchange="changeBrushSize()"
+          />
+        </div>
+
+        <div class="btn-group">
+          <label>图片操作</label>
+          <input
+            type="file"
+            id="imageInput"
+            accept="image/*"
+            onchange="addImage(event)"
+          />
+        </div>
+
+        <div class="btn-group">
+          <label>滤镜效果</label>
+          <button onclick="applyGrayscale()">灰度</button>
+          <button onclick="applySepia()">棕褐色</button>
+          <button onclick="applyBrightness()">提亮</button>
+          <button onclick="applyContrast()">对比度</button>
+          <button onclick="removeFilters()">清除滤镜</button>
+        </div>
+
+        <div class="btn-group">
+          <label>画布操作</label>
+          <button onclick="clearCanvas()" class="danger">清空画布</button>
+          <button onclick="saveCanvas()" class="info">保存画布</button>
+        </div>
+      </div>
+
+      <div class="canvas-container">
+        <canvas id="canvas" width="800" height="600"></canvas>
+      </div>
+
+      <div class="properties-panel" id="propertiesPanel">
+        <h3>对象属性</h3>
+        <div class="property-row">
+          <label>透明度:</label>
+          <input
+            type="range"
+            id="opacitySlider"
+            min="0"
+            max="1"
+            step="0.1"
+            value="1"
+            onchange="changeOpacity()"
+          />
+          <span id="opacityValue">1</span>
+        </div>
+        <div class="property-row">
+          <label>角度:</label>
+          <input
+            type="range"
+            id="angleSlider"
+            min="0"
+            max="360"
+            value="0"
+            onchange="changeAngle()"
+          />
+          <span id="angleValue">0°</span>
+        </div>
+        <div class="property-row">
+          <label>操作:</label>
+          <button onclick="deleteSelected()" class="danger">删除对象</button>
+          <button onclick="duplicateSelected()">复制对象</button>
+          <button onclick="bringToFront()">置于顶层</button>
+          <button onclick="sendToBack()">置于底层</button>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      // 初始化 Fabric.js Canvas
+      const canvas = new fabric.Canvas("canvas", {
+        backgroundColor: "#ffffff",
+        selectionColor: "rgba(100, 149, 237, 0.3)",
+        selectionLineWidth: 2,
+        selectionBorderColor: "#6495ED",
+      });
+
+      // 添加网格背景
+      function addGrid() {
+        const gridSize = 20;
+        const canvasWidth = canvas.getWidth();
+        const canvasHeight = canvas.getHeight();
+
+        const lines = [];
+
+        // 垂直线
+        for (let i = 0; i <= canvasWidth; i += gridSize) {
+          lines.push(
+            new fabric.Line([i, 0, i, canvasHeight], {
+              stroke: "#e0e0e0",
+              strokeWidth: 1,
+              selectable: false,
+              evented: false,
+            })
+          );
+        }
+
+        // 水平线
+        for (let i = 0; i <= canvasHeight; i += gridSize) {
+          lines.push(
+            new fabric.Line([0, i, canvasWidth, i], {
+              stroke: "#e0e0e0",
+              strokeWidth: 1,
+              selectable: false,
+              evented: false,
+            })
+          );
+        }
+
+        const grid = new fabric.Group(lines, {
+          selectable: false,
+          evented: false,
+        });
+
+        canvas.add(grid);
+        canvas.sendToBack(grid);
+      }
+
+      // 添加矩形
+      function addRectangle() {
+        const rect = new fabric.Rect({
+          left: Math.random() * 600 + 100,
+          top: Math.random() * 400 + 100,
+          width: 100,
+          height: 80,
+          fill: document.getElementById("fillColor").value,
+          stroke: document.getElementById("strokeColor").value,
+          strokeWidth: 2,
+          rx: 10,
+          ry: 10,
+        });
+        canvas.add(rect);
+        canvas.setActiveObject(rect);
+      }
+
+      // 添加圆形
+      function addCircle() {
+        const circle = new fabric.Circle({
+          left: Math.random() * 600 + 100,
+          top: Math.random() * 400 + 100,
+          radius: 50,
+          fill: document.getElementById("fillColor").value,
+          stroke: document.getElementById("strokeColor").value,
+          strokeWidth: 2,
+        });
+        canvas.add(circle);
+        canvas.setActiveObject(circle);
+      }
+
+      // 添加三角形
+      function addTriangle() {
+        const triangle = new fabric.Triangle({
+          left: Math.random() * 600 + 100,
+          top: Math.random() * 400 + 100,
+          width: 80,
+          height: 80,
+          fill: document.getElementById("fillColor").value,
+          stroke: document.getElementById("strokeColor").value,
+          strokeWidth: 2,
+        });
+        canvas.add(triangle);
+        canvas.setActiveObject(triangle);
+      }
+
+      // 添加文字
+      function addText() {
+        const textInput = document.getElementById("textInput");
+        const text = textInput.value || "Hello Fabric.js!";
+
+        const textObject = new fabric.IText(text, {
+          left: Math.random() * 600 + 100,
+          top: Math.random() * 400 + 100,
+          fontFamily: "Arial",
+          fontSize: 30,
+          fill: document.getElementById("fillColor").value,
+          stroke: document.getElementById("strokeColor").value,
+          strokeWidth: 1,
+          editable: true,
+        });
+
+        canvas.add(textObject);
+        canvas.setActiveObject(textObject);
+        textInput.value = "";
+      }
+
+      // 改变填充颜色
+      function changeFillColor() {
+        const activeObject = canvas.getActiveObject();
+        if (activeObject) {
+          activeObject.set("fill", document.getElementById("fillColor").value);
+          canvas.renderAll();
+        }
+      }
+
+      // 改变边框颜色
+      function changeStrokeColor() {
+        const activeObject = canvas.getActiveObject();
+        if (activeObject) {
+          activeObject.set(
+            "stroke",
+            document.getElementById("strokeColor").value
+          );
+          canvas.renderAll();
+        }
+      }
+
+      // 画笔功能
+      let currentTool = "none"; // 'free', 'spray', 'mosaic', 'arrow', 'none'
+      let isDrawing = false;
+
+      function resetAllBrushButtons() {
+        document.getElementById("drawBtn").style.background =
+          "linear-gradient(145deg, #4CAF50, #45a049)";
+        document.getElementById("sprayBtn").style.background =
+          "linear-gradient(145deg, #4CAF50, #45a049)";
+        document.getElementById("mosaicBtn").style.background =
+          "linear-gradient(145deg, #4CAF50, #45a049)";
+        document.getElementById("arrowBtn").style.background =
+          "linear-gradient(145deg, #4CAF50, #45a049)";
+
+        document.getElementById("drawBtn").textContent = "自由画笔";
+        document.getElementById("sprayBtn").textContent = "喷枪画笔";
+        document.getElementById("mosaicBtn").textContent = "马赛克画笔";
+        document.getElementById("arrowBtn").textContent = "箭头直线";
+      }
+
+      function enableDrawing() {
+        if (currentTool === "free") {
+          // 关闭自由绘制
+          currentTool = "none";
+          canvas.isDrawingMode = false;
+          resetAllBrushButtons();
+        } else {
+          // 开启自由绘制
+          currentTool = "free";
+          canvas.isDrawingMode = true;
+          canvas.freeDrawingBrush = new fabric.PencilBrush(canvas);
+          canvas.freeDrawingBrush.color =
+            document.getElementById("strokeColor").value;
+          canvas.freeDrawingBrush.width = parseInt(
+            document.getElementById("brushSize").value
+          );
+
+          resetAllBrushButtons();
+          document.getElementById("drawBtn").style.background =
+            "linear-gradient(145deg, #f44336, #da190b)";
+          document.getElementById("drawBtn").textContent = "关闭画笔";
+        }
+      }
+
+      function enableSprayBrush() {
+        if (currentTool === "spray") {
+          // 关闭喷枪
+          currentTool = "none";
+          canvas.isDrawingMode = false;
+          resetAllBrushButtons();
+        } else {
+          // 开启喷枪绘制
+          currentTool = "spray";
+          canvas.isDrawingMode = true;
+          canvas.freeDrawingBrush = new fabric.SprayBrush(canvas);
+          canvas.freeDrawingBrush.color =
+            document.getElementById("strokeColor").value;
+          canvas.freeDrawingBrush.width = parseInt(
+            document.getElementById("brushSize").value
+          );
+          canvas.freeDrawingBrush.density = 20;
+
+          resetAllBrushButtons();
+          document.getElementById("sprayBtn").style.background =
+            "linear-gradient(145deg, #f44336, #da190b)";
+          document.getElementById("sprayBtn").textContent = "关闭喷枪";
+        }
+      }
+
+      function enableMosaicBrush() {
+        if (currentTool === "mosaic") {
+          // 关闭马赛克
+          currentTool = "none";
+          canvas.isDrawingMode = false;
+          resetAllBrushButtons();
+        } else {
+          // 开启马赛克绘制
+          currentTool = "mosaic";
+          canvas.isDrawingMode = true;
+          canvas.freeDrawingBrush = new fabric.PatternBrush(canvas);
+
+          // 创建马赛克图案
+          const patternCanvas = document.createElement("canvas");
+          patternCanvas.width = patternCanvas.height = 10;
+          const ctx = patternCanvas.getContext("2d");
+
+          // 绘制马赛克方格
+          ctx.fillStyle = document.getElementById("strokeColor").value;
+          ctx.fillRect(0, 0, 5, 5);
+          ctx.fillRect(5, 5, 5, 5);
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(0, 5, 5, 5);
+          ctx.fillRect(5, 0, 5, 5);
+
+          canvas.freeDrawingBrush.source = patternCanvas;
+          canvas.freeDrawingBrush.width = parseInt(
+            document.getElementById("brushSize").value
+          );
+
+          resetAllBrushButtons();
+          document.getElementById("mosaicBtn").style.background =
+            "linear-gradient(145deg, #f44336, #da190b)";
+          document.getElementById("mosaicBtn").textContent = "关闭马赛克";
+        }
+      }
+
+      let arrowStartPoint = null;
+
+      function enableArrowTool() {
+        if (currentTool === "arrow") {
+          // 关闭箭头工具
+          currentTool = "none";
+          canvas.isDrawingMode = false;
+          canvas.off("mouse:down", onArrowMouseDown);
+          canvas.off("mouse:move", onArrowMouseMove);
+          canvas.off("mouse:up", onArrowMouseUp);
+          resetAllBrushButtons();
+        } else {
+          // 开启箭头绘制
+          currentTool = "arrow";
+          canvas.isDrawingMode = false;
+
+          resetAllBrushButtons();
+          document.getElementById("arrowBtn").style.background =
+            "linear-gradient(145deg, #f44336, #da190b)";
+          document.getElementById("arrowBtn").textContent = "关闭箭头";
+
+          // 绑定箭头绘制事件
+          canvas.on("mouse:down", onArrowMouseDown);
+          canvas.on("mouse:move", onArrowMouseMove);
+          canvas.on("mouse:up", onArrowMouseUp);
+        }
+      }
+
+      let tempArrow = null;
+
+      function onArrowMouseDown(o) {
+        if (currentTool !== "arrow") return;
+
+        isDrawing = true;
+        const pointer = canvas.getPointer(o.e);
+        arrowStartPoint = pointer;
+      }
+
+      function onArrowMouseMove(o) {
+        if (!isDrawing || currentTool !== "arrow") return;
+
+        const pointer = canvas.getPointer(o.e);
+
+        if (tempArrow) {
+          canvas.remove(tempArrow);
+        }
+
+        tempArrow = createArrow(
+          arrowStartPoint.x,
+          arrowStartPoint.y,
+          pointer.x,
+          pointer.y
+        );
+        canvas.add(tempArrow);
+        canvas.renderAll();
+      }
+
+      function onArrowMouseUp(o) {
+        if (currentTool !== "arrow") return;
+
+        isDrawing = false;
+        tempArrow = null;
+      }
+
+      function createArrow(x1, y1, x2, y2) {
+        const angle = Math.atan2(y2 - y1, x2 - x1);
+        const length = Math.sqrt((x2 - x1) ** 2 + (y2 - y1) ** 2);
+        const arrowLength = 20;
+        const arrowAngle = Math.PI / 6;
+
+        const points = [
+          x1,
+          y1,
+          x2,
+          y2, // 主线
+          x2,
+          y2,
+          x2 - arrowLength * Math.cos(angle - arrowAngle),
+          y2 - arrowLength * Math.sin(angle - arrowAngle),
+          x2,
+          y2,
+          x2 - arrowLength * Math.cos(angle + arrowAngle),
+          y2 - arrowLength * Math.sin(angle + arrowAngle),
+        ];
+
+        return new fabric.Polyline(
+          [
+            { x: x1, y: y1 },
+            { x: x2, y: y2 },
+            {
+              x: x2 - arrowLength * Math.cos(angle - arrowAngle),
+              y: y2 - arrowLength * Math.sin(angle - arrowAngle),
+            },
+            { x: x2, y: y2 },
+            {
+              x: x2 - arrowLength * Math.cos(angle + arrowAngle),
+              y: y2 - arrowLength * Math.sin(angle + arrowAngle),
+            },
+          ],
+          {
+            fill: "transparent",
+            stroke: document.getElementById("strokeColor").value,
+            strokeWidth:
+              parseInt(document.getElementById("brushSize").value) || 2,
+            selectable: true,
+            evented: true,
+          }
+        );
+      }
+
+      // 改变画笔大小
+      function changeBrushSize() {
+        const size = parseInt(document.getElementById("brushSize").value);
+        if (canvas.freeDrawingBrush) {
+          canvas.freeDrawingBrush.width = size;
+        }
+      }
+
+      // 添加图片
+      function addImage(event) {
+        const file = event.target.files[0];
+        if (file) {
+          const reader = new FileReader();
+          reader.onload = function (e) {
+            fabric.Image.fromURL(e.target.result, function (img) {
+              img.set({
+                left: Math.random() * 400 + 100,
+                top: Math.random() * 300 + 100,
+                scaleX: 0.5,
+                scaleY: 0.5,
+              });
+              canvas.add(img);
+              canvas.setActiveObject(img);
+            });
+          };
+          reader.readAsDataURL(file);
+        }
+      }
+
+      // 清空画布
+      function clearCanvas() {
+        if (confirm("确定要清空画布吗？")) {
+          canvas.clear();
+          canvas.backgroundColor = "#ffffff";
+          addGrid();
+        }
+      }
+
+      // 保存画布
+      function saveCanvas() {
+        const dataURL = canvas.toDataURL({
+          format: "png",
+          quality: 1.0,
+        });
+
+        const link = document.createElement("a");
+        link.download = "fabric-canvas-" + new Date().getTime() + ".png";
+        link.href = dataURL;
+        link.click();
+      }
+
+      // 改变透明度
+      function changeOpacity() {
+        const activeObject = canvas.getActiveObject();
+        const value = document.getElementById("opacitySlider").value;
+        if (activeObject) {
+          activeObject.set("opacity", parseFloat(value));
+          canvas.renderAll();
+        }
+        document.getElementById("opacityValue").textContent = value;
+      }
+
+      // 改变角度
+      function changeAngle() {
+        const activeObject = canvas.getActiveObject();
+        const value = document.getElementById("angleSlider").value;
+        if (activeObject) {
+          activeObject.set("angle", parseInt(value));
+          canvas.renderAll();
+        }
+        document.getElementById("angleValue").textContent = value + "°";
+      }
+
+      // 删除选中对象
+      function deleteSelected() {
+        const activeObject = canvas.getActiveObject();
+        if (activeObject) {
+          canvas.remove(activeObject);
+        }
+      }
+
+      // 复制选中对象
+      function duplicateSelected() {
+        const activeObject = canvas.getActiveObject();
+        if (activeObject) {
+          activeObject.clone(function (cloned) {
+            cloned.set({
+              left: cloned.left + 20,
+              top: cloned.top + 20,
+            });
+            canvas.add(cloned);
+            canvas.setActiveObject(cloned);
+          });
+        }
+      }
+
+      // 置于顶层
+      function bringToFront() {
+        const activeObject = canvas.getActiveObject();
+        if (activeObject) {
+          canvas.bringToFront(activeObject);
+        }
+      }
+
+      // 置于底层
+      function sendToBack() {
+        const activeObject = canvas.getActiveObject();
+        if (activeObject) {
+          canvas.sendToBack(activeObject);
+        }
+      }
+
+      // 滤镜功能
+      function applyGrayscale() {
+        const activeObject = canvas.getActiveObject();
+        if (activeObject && activeObject.type === "image") {
+          activeObject.filters = [new fabric.Image.filters.Grayscale()];
+          activeObject.applyFilters();
+          canvas.renderAll();
+        } else {
+          alert("请选择一个图片对象来应用滤镜！");
+        }
+      }
+
+      function applySepia() {
+        const activeObject = canvas.getActiveObject();
+        if (activeObject && activeObject.type === "image") {
+          activeObject.filters = [new fabric.Image.filters.Sepia()];
+          activeObject.applyFilters();
+          canvas.renderAll();
+        } else {
+          alert("请选择一个图片对象来应用滤镜！");
+        }
+      }
+
+      function applyBrightness() {
+        const activeObject = canvas.getActiveObject();
+        if (activeObject && activeObject.type === "image") {
+          activeObject.filters = [
+            new fabric.Image.filters.Brightness({ brightness: 0.3 }),
+          ];
+          activeObject.applyFilters();
+          canvas.renderAll();
+        } else {
+          alert("请选择一个图片对象来应用滤镜！");
+        }
+      }
+
+      function applyContrast() {
+        const activeObject = canvas.getActiveObject();
+        if (activeObject && activeObject.type === "image") {
+          activeObject.filters = [
+            new fabric.Image.filters.Contrast({ contrast: 0.3 }),
+          ];
+          activeObject.applyFilters();
+          canvas.renderAll();
+        } else {
+          alert("请选择一个图片对象来应用滤镜！");
+        }
+      }
+
+      function removeFilters() {
+        const activeObject = canvas.getActiveObject();
+        if (activeObject && activeObject.type === "image") {
+          activeObject.filters = [];
+          activeObject.applyFilters();
+          canvas.renderAll();
+        } else {
+          alert("请选择一个图片对象来清除滤镜！");
+        }
+      }
+
+      // 监听对象选择事件
+      canvas.on("selection:created", function () {
+        document.getElementById("propertiesPanel").classList.add("active");
+        updatePropertiesPanel();
+      });
+
+      canvas.on("selection:updated", function () {
+        updatePropertiesPanel();
+      });
+
+      canvas.on("selection:cleared", function () {
+        document.getElementById("propertiesPanel").classList.remove("active");
+      });
+
+      // 更新属性面板
+      function updatePropertiesPanel() {
+        const activeObject = canvas.getActiveObject();
+        if (activeObject) {
+          document.getElementById("opacitySlider").value =
+            activeObject.opacity || 1;
+          document.getElementById("opacityValue").textContent =
+            activeObject.opacity || 1;
+          document.getElementById("angleSlider").value =
+            activeObject.angle || 0;
+          document.getElementById("angleValue").textContent =
+            (activeObject.angle || 0) + "°";
+        }
+      }
+
+      // 保存画布数据到本地存储
+      canvas.on("object:added", function () {
+        localStorage.setItem("fabricCanvas", JSON.stringify(canvas.toJSON()));
+      });
+
+      canvas.on("object:modified", function () {
+        localStorage.setItem("fabricCanvas", JSON.stringify(canvas.toJSON()));
+      });
+
+      canvas.on("object:removed", function () {
+        localStorage.setItem("fabricCanvas", JSON.stringify(canvas.toJSON()));
+      });
+
+      // 键盘快捷键
+      document.addEventListener("keydown", function (e) {
+        // Delete键删除对象
+        if (e.key === "Delete") {
+          deleteSelected();
+        }
+
+        // Ctrl+D 复制对象
+        if (e.ctrlKey && e.key === "d") {
+          e.preventDefault();
+          duplicateSelected();
+        }
+
+        // Ctrl+S 保存画布
+        if (e.ctrlKey && e.key === "s") {
+          e.preventDefault();
+          saveCanvas();
+        }
+      });
+
+      // 初始化画布
+      function initCanvas() {
+        addGrid();
+
+        // 添加欢迎文字
+        const welcomeText = new fabric.IText("欢迎使用 Fabric.js Canvas!", {
+          left: 250,
+          top: 250,
+          fontFamily: "Arial",
+          fontSize: 24,
+          fill: "#333",
+          textAlign: "center",
+          editable: true,
+        });
+        canvas.add(welcomeText);
+
+        // 添加一个示例矩形
+        const exampleRect = new fabric.Rect({
+          left: 100,
+          top: 100,
+          width: 120,
+          height: 80,
+          fill: "#ff6b6b",
+          stroke: "#4ecdc4",
+          strokeWidth: 2,
+          rx: 10,
+          ry: 10,
+        });
+        canvas.add(exampleRect);
+
+        console.log("Fabric.js Canvas 初始化完成！");
+      }
+
+      // 页面加载完成后初始化
+      window.addEventListener("load", initCanvas);
+    </script>
+  </body>
+</html>

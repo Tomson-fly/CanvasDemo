@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Canvas图片与变换API</title>
+    <style>
+      body {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        padding: 20px;
+        background-color: #f5f5f5;
+        font-family: Arial, sans-serif;
+      }
+      canvas {
+        border: 2px solid #333;
+        background-color: white;
+        margin: 10px;
+      }
+      h2 {
+        color: #333;
+        margin: 20px 0 10px 0;
+      }
+    </style>
+  </head>
+  <body>
+    <h2>图片绘制API示例</h2>
+    <canvas id="imageCanvas" width="900" height="500"></canvas>
+
+    <h2>状态保存与变换API示例</h2>
+    <canvas id="transformCanvas" width="600" height="350"></canvas>
+
+    <script>
+      // 图片Canvas
+      const imageCanvas = document.getElementById("imageCanvas");
+      const imgCtx = imageCanvas.getContext("2d");
+
+      // 加载五周年海报图片
+      const posterImage = new Image();
+      posterImage.onload = function () {
+        // drawImage的三种用法
+        // 1. drawImage(image, dx, dy) - 原始大小绘制
+        imgCtx.fillStyle = "#000";
+        imgCtx.font = "16px Arial";
+        imgCtx.fillText("原始大小:", 20, 30);
+        imgCtx.drawImage(posterImage, 20, 40);
+
+        // 2. drawImage(image, dx, dy, dWidth, dHeight) - 缩放绘制
+        imgCtx.fillText("缩放绘制:", 650, 30);
+        imgCtx.drawImage(posterImage, 650, 40, 150, 120);
+
+        // 3. drawImage(image, sx, sy, sWidth, sHeight, dx, dy, dWidth, dHeight) - 裁剪并缩放
+        imgCtx.fillText("裁剪+缩放:", 650, 280);
+        const sw = posterImage.width / 3; // 裁剪源图片的1/3宽度
+        const sh = posterImage.height / 3; // 裁剪源图片的1/3高度
+        imgCtx.drawImage(posterImage, 320, 100, sw, sh, 650, 300, 200, 160);
+
+        // 显示原图尺寸信息
+        console.log(`原图尺寸: ${posterImage.width}x${posterImage.height}`);
+      };
+      posterImage.src = "image.png";
+
+      // 变换Canvas
+      const transformCanvas = document.getElementById("transformCanvas");
+      const tCtx = transformCanvas.getContext("2d");
+
+      // 绘制坐标系参考线
+      tCtx.strokeStyle = "#ddd";
+      tCtx.lineWidth = 1;
+      for (let i = 0; i <= 600; i += 50) {
+        tCtx.beginPath();
+        tCtx.moveTo(i, 0);
+        tCtx.lineTo(i, 350);
+        tCtx.stroke();
+      }
+      for (let i = 0; i <= 350; i += 50) {
+        tCtx.beginPath();
+        tCtx.moveTo(0, i);
+        tCtx.lineTo(600, i);
+        tCtx.stroke();
+      }
+
+      // 状态保存与恢复示例
+      tCtx.fillStyle = "#E74C3C";
+      tCtx.fillRect(50, 50, 40, 40);
+      tCtx.font = "12px Arial";
+      tCtx.fillStyle = "#000";
+      tCtx.fillText("原始状态", 50, 110);
+
+      // 保存当前状态
+      tCtx.save();
+
+      // 平移变换
+      tCtx.translate(150, 50);
+      tCtx.fillStyle = "#3498DB";
+      tCtx.fillRect(0, 0, 40, 40);
+      tCtx.fillText("平移", 0, -10);
+
+      // 再次保存状态
+      tCtx.save();
+
+      // 旋转变换
+      tCtx.rotate(Math.PI / 6); // 30度
+      tCtx.fillStyle = "#2ECC71";
+      tCtx.fillRect(0, 0, 40, 40);
+      tCtx.fillText("旋转", 0, -10);
+
+      // 缩放变换
+      tCtx.scale(1.5, 1.5);
+      tCtx.fillStyle = "#F39C12";
+      tCtx.fillRect(0, 0, 27, 27);
+      tCtx.fillText("缩放", 0, -7);
+
+      // 恢复到旋转前状态
+      tCtx.restore();
+      tCtx.fillStyle = "#9B59B6";
+      tCtx.fillRect(60, 0, 40, 40);
+      tCtx.fillText("恢复1", 60, -10);
+
+      // 恢复到最初状态
+      tCtx.restore();
+      tCtx.fillStyle = "#E67E22";
+      tCtx.fillRect(350, 50, 40, 40);
+      tCtx.fillText("恢复2", 350, 110);
+
+      // globalCompositeOperation 示例
+      tCtx.font = "14px Arial";
+      tCtx.fillStyle = "#000";
+      tCtx.fillText("合成操作示例:", 50, 180);
+
+      // source-over (默认)
+      tCtx.fillStyle = "#FF6B6B";
+      tCtx.fillRect(80, 200, 50, 50);
+      tCtx.globalCompositeOperation = "source-over";
+      tCtx.fillStyle = "#4ECDC4";
+      tCtx.fillRect(110, 220, 50, 50);
+      tCtx.fillStyle = "#000";
+      tCtx.font = "10px Arial";
+      tCtx.fillText("source-over", 80, 290);
+
+      // destination-over
+      tCtx.globalCompositeOperation = "source-over";
+      tCtx.fillStyle = "#FF6B6B";
+      tCtx.fillRect(200, 200, 50, 50);
+      tCtx.globalCompositeOperation = "destination-over";
+      tCtx.fillStyle = "#4ECDC4";
+      tCtx.fillRect(230, 220, 50, 50);
+      tCtx.fillText("destination-over", 190, 290);
+
+      // xor
+      tCtx.globalCompositeOperation = "source-over";
+      tCtx.fillStyle = "#FF6B6B";
+      tCtx.fillRect(320, 200, 50, 50);
+      tCtx.globalCompositeOperation = "xor";
+      tCtx.fillStyle = "#4ECDC4";
+      tCtx.fillRect(350, 220, 50, 50);
+      tCtx.fillText("xor", 330, 290);
+
+      // 重置合成操作
+      tCtx.globalCompositeOperation = "source-over";
+    </script>
+  </body>
+</html>

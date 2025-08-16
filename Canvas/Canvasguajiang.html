@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Canvas刮奖页面</title>
+    <style>
+      body {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        min-height: 100vh;
+        margin: 0;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        font-family: Arial, sans-serif;
+      }
+
+      .container {
+        text-align: center;
+        background: white;
+        padding: 30px;
+        border-radius: 15px;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+        position: relative;
+      }
+
+      h1 {
+        color: #333;
+        margin-bottom: 20px;
+        font-size: 28px;
+      }
+
+      .instruction {
+        color: #666;
+        margin-bottom: 20px;
+        font-size: 16px;
+      }
+
+      .canvas-container {
+        position: relative;
+        display: inline-block;
+        width: 400px;
+        height: 300px;
+        border: 3px solid #ddd;
+        border-radius: 10px;
+        overflow: hidden;
+        box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+      }
+
+      canvas {
+        display: block;
+        cursor: crosshair;
+      }
+
+      #backgroundCanvas {
+        position: absolute;
+        top: 0;
+        left: 0;
+        z-index: 1;
+      }
+
+      #scratchCanvas {
+        position: absolute;
+        top: 0;
+        left: 0;
+        z-index: 2;
+      }
+
+      .buttons {
+        margin-top: 20px;
+      }
+
+      button {
+        background: #4caf50;
+        color: white;
+        border: none;
+        padding: 12px 24px;
+        margin: 0 10px;
+        border-radius: 25px;
+        cursor: pointer;
+        font-size: 16px;
+        transition: all 0.3s ease;
+      }
+
+      button:hover {
+        background: #45a049;
+        transform: translateY(-2px);
+        box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <h1>🎨 简单刮图游戏 🎨</h1>
+      <p class="instruction">用鼠标刮开灰色涂层，看看下面的图片！</p>
+
+      <div class="canvas-container">
+        <canvas id="backgroundCanvas" width="400" height="300"></canvas>
+        <canvas id="scratchCanvas" width="400" height="300"></canvas>
+      </div>
+
+      <div class="buttons">
+        <button onclick="resetScratch()">重新开始</button>
+        <button onclick="revealAll()">全部揭晓</button>
+      </div>
+    </div>
+
+    <script>
+      const backgroundCanvas = document.getElementById("backgroundCanvas");
+      const backgroundCtx = backgroundCanvas.getContext("2d");
+      const scratchCanvas = document.getElementById("scratchCanvas");
+      const scratchCtx = scratchCanvas.getContext("2d");
+      let isScratching = false;
+
+      // 奖品图片
+      const prizeImage = new Image();
+      let imageLoaded = false;
+
+      // 加载奖品图片
+      prizeImage.onload = function () {
+        imageLoaded = true;
+        initCanvas();
+      };
+      prizeImage.onerror = function () {
+        console.error("图片加载失败");
+        imageLoaded = false;
+        initCanvas();
+      };
+      prizeImage.src = "image.png"; // 使用本地图片避免跨域问题
+
+      // 初始化画布
+      function initCanvas() {
+        // 绘制背景图片
+        drawPrizeBackground();
+
+        // 绘制刮奖遮罩层
+        drawScratchMask();
+      }
+
+      // 绘制奖品背景
+      function drawPrizeBackground() {
+        if (imageLoaded && prizeImage.complete) {
+          // 绘制图片作为背景，保持宽高比
+          const imgAspectRatio = prizeImage.width / prizeImage.height;
+          const canvasAspectRatio =
+            backgroundCanvas.width / backgroundCanvas.height;
+
+          let drawWidth, drawHeight, drawX, drawY;
+
+          if (imgAspectRatio > canvasAspectRatio) {
+            // 图片较宽，按画布宽度缩放
+            drawWidth = backgroundCanvas.width;
+            drawHeight = backgroundCanvas.width / imgAspectRatio;
+            drawX = 0;
+            drawY = (backgroundCanvas.height - drawHeight) / 2;
+          } else {
+            // 图片较高，按画布高度缩放
+            drawHeight = backgroundCanvas.height;
+            drawWidth = backgroundCanvas.height * imgAspectRatio;
+            drawX = (backgroundCanvas.width - drawWidth) / 2;
+            drawY = 0;
+          }
+
+          // 先填充背景色
+          backgroundCtx.fillStyle = "#f0f0f0";
+          backgroundCtx.fillRect(
+            0,
+            0,
+            backgroundCanvas.width,
+            backgroundCanvas.height
+          );
+
+          // 绘制图片
+          backgroundCtx.drawImage(
+            prizeImage,
+            drawX,
+            drawY,
+            drawWidth,
+            drawHeight
+          );
+        } else {
+          // 如果图片未加载，使用默认背景色
+          backgroundCtx.fillStyle = "#4caf50";
+          backgroundCtx.fillRect(
+            0,
+            0,
+            backgroundCanvas.width,
+            backgroundCanvas.height
+          );
+
+          // 添加一些默认文字
+          backgroundCtx.fillStyle = "white";
+          backgroundCtx.font = "bold 24px Arial";
+          backgroundCtx.textAlign = "center";
+          backgroundCtx.fillText(
+            "恭喜中奖！",
+            backgroundCanvas.width / 2,
+            backgroundCanvas.height / 2 - 10
+          );
+          backgroundCtx.font = "18px Arial";
+          backgroundCtx.fillText(
+            "🎉 特别奖品 🎉",
+            backgroundCanvas.width / 2,
+            backgroundCanvas.height / 2 + 20
+          );
+        }
+      }
+
+      // 绘制刮奖遮罩层
+      function drawScratchMask() {
+        // 绘制银色遮罩层
+        scratchCtx.fillStyle = "#C0C0C0";
+        scratchCtx.fillRect(0, 0, scratchCanvas.width, scratchCanvas.height);
+
+        // 添加纹理效果
+        scratchCtx.fillStyle = "#A9A9A9";
+        for (let i = 0; i < scratchCanvas.width; i += 4) {
+          for (let j = 0; j < scratchCanvas.height; j += 4) {
+            if (Math.random() > 0.5) {
+              scratchCtx.fillRect(i, j, 2, 2);
+            }
+          }
+        }
+
+        // 添加提示文字
+        scratchCtx.fillStyle = "#696969";
+        scratchCtx.font = "bold 20px Arial";
+        scratchCtx.textAlign = "center";
+        scratchCtx.fillText(
+          "刮开涂层",
+          scratchCanvas.width / 2,
+          scratchCanvas.height / 2 - 20
+        );
+        scratchCtx.font = "16px Arial";
+        scratchCtx.fillText(
+          "看看下面的图片！",
+          scratchCanvas.width / 2,
+          scratchCanvas.height / 2 + 10
+        );
+      }
+
+      // 鼠标按下事件
+      scratchCanvas.addEventListener("mousedown", function (e) {
+        isScratching = true;
+        scratch(e);
+      });
+
+      // 鼠标移动事件
+      scratchCanvas.addEventListener("mousemove", function (e) {
+        if (isScratching) {
+          scratch(e);
+        }
+      });
+
+      // 鼠标抬起事件
+      scratchCanvas.addEventListener("mouseup", function () {
+        isScratching = false;
+      });
+
+      // 鼠标离开事件
+      scratchCanvas.addEventListener("mouseleave", function () {
+        isScratching = false;
+      });
+
+      // 刮奖功能
+      function scratch(e) {
+        const rect = scratchCanvas.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const y = e.clientY - rect.top;
+
+        // 使用 destination-out 模式擦除遮罩层
+        scratchCtx.globalCompositeOperation = "destination-out";
+        scratchCtx.beginPath();
+        scratchCtx.arc(x, y, 25, 0, 2 * Math.PI);
+        scratchCtx.fill();
+
+        // 恢复正常绘制模式
+        scratchCtx.globalCompositeOperation = "source-over";
+      }
+
+      // 重新开始
+      function resetScratch() {
+        scratchCtx.clearRect(0, 0, scratchCanvas.width, scratchCanvas.height);
+        drawScratchMask();
+      }
+
+      // 全部揭晓
+      function revealAll() {
+        scratchCtx.clearRect(0, 0, scratchCanvas.width, scratchCanvas.height);
+      }
+
+      // 页面加载完成后初始化
+      window.onload = function () {
+        initCanvas();
+      };
+    </script>
+  </body>
+</html>

@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Canvas图像处理API</title>
+    <style>
+      body {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        padding: 20px;
+        background-color: #f5f5f5;
+        font-family: Arial, sans-serif;
+      }
+      canvas {
+        border: 2px solid #333;
+        background-color: white;
+        margin: 10px;
+      }
+      h2 {
+        color: #333;
+        margin: 20px 0 10px 0;
+      }
+      .button-group {
+        display: flex;
+        gap: 10px;
+        margin: 20px 0;
+      }
+      button {
+        padding: 10px 20px;
+        background-color: #4caf50;
+        color: white;
+        border: none;
+        border-radius: 5px;
+        cursor: pointer;
+        font-size: 14px;
+      }
+      button:hover {
+        background-color: #45a049;
+      }
+      #colorPicker {
+        margin-top: 10px;
+        font-size: 16px;
+        padding: 5px;
+      }
+    </style>
+  </head>
+  <body>
+    <h2>图像处理API示例</h2>
+    <canvas id="imageCanvas" width="900" height="700"></canvas>
+
+    <div class="button-group">
+      <button onclick="saveCanvas()">保存画布为图片</button>
+      <button onclick="applyBlackWhiteFilter()">黑白滤镜</button>
+      <button onclick="toggleColorPicker()">拾色器</button>
+      <button onclick="toggleDrawing()">画笔签名</button>
+      <button onclick="clearSignature()">清除签名</button>
+    </div>
+
+    <div id="colorPicker" style="display: none">
+      点击画布获取颜色: <span id="colorValue">#000000</span>
+      <div
+        id="colorDisplay"
+        style="
+          width: 50px;
+          height: 20px;
+          background-color: #000000;
+          display: inline-block;
+          margin-left: 10px;
+        "
+      ></div>
+    </div>
+
+    <script>
+      const canvas = document.getElementById("imageCanvas");
+      const ctx = canvas.getContext("2d");
+      let originalImageData = null;
+      let isColorPickerActive = false;
+      let isDragging = false;
+      let dragIndex = -1;
+      let dragStartX, dragStartY;
+      let isDrawing = false;
+      let isDrawingMode = false;
+      let lastX = 0;
+      let lastY = 0;
+      let signatureStrokes = []; // 存储签名笔画
+
+      // 存储两张图片及其位置信息
+      const imageObjects = [
+        { img: null, x: 150, y: 50, width: 300, height: 500, loaded: false },
+        { img: null, x: 500, y: 50, width: 300, height: 250, loaded: false },
+      ];
+
+      let loadedImages = 0;
+
+      // 在线图片地址 - 使用更稳定的图片源
+      const imageUrls = [
+        "https://img1.baidu.com/it/u=4141276181,3458238270&fm=253&fmt=auto&app=138&f=JPEG",
+        "https://img2.baidu.com/it/u=4044887937,3129736188&fm=253&fmt=auto&app=138&f=JPEG?w=640&h=392",
+      ];
+
+      // 加载两张在线图片 - 使用在线地址解决跨域问题
+      for (let i = 0; i < 2; i++) {
+        const img = new Image();
+        // 设置crossOrigin属性解决跨域污染问题
+        img.crossOrigin = "anonymous";
+        img.onload = function () {
+          imageObjects[i].img = this;
+          imageObjects[i].loaded = true;
+          loadedImages++;
+          console.log(`图片 ${i + 1} 加载成功`);
+          if (loadedImages === 2) {
+            drawImages();
+          }
+        };
+        // 加载图片
+        img.src = imageUrls[i];
+      }
+
+      // 绘制所有图片到画布
+      function drawImages() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        imageObjects.forEach((imgObj, index) => {
+          if (imgObj.loaded && imgObj.img) {
+            // 绘制图片
+            ctx.drawImage(
+              imgObj.img,
+              imgObj.x,
+              imgObj.y,
+              imgObj.width,
+              imgObj.height
+            );
+
+            // 绘制边框（当被选中或悬停时）
+            ctx.strokeStyle = "#333";
+            ctx.lineWidth = 2;
+            ctx.strokeRect(imgObj.x, imgObj.y, imgObj.width, imgObj.height);
+
+            // 添加标题
+            ctx.fillStyle = "#000";
+            ctx.font = "16px Arial";
+            ctx.fillText(
+              `测试图片${index + 1}`,
+              imgObj.x + imgObj.width / 2 - 40,
+              imgObj.y + imgObj.height + 25
+            );
+          } else {
+            // 如果图片未加载，显示占位符
+            ctx.fillStyle = "#f0f0f0";
+            ctx.fillRect(imgObj.x, imgObj.y, imgObj.width, imgObj.height);
+            ctx.strokeStyle = "#ccc";
+            ctx.lineWidth = 2;
+            ctx.strokeRect(imgObj.x, imgObj.y, imgObj.width, imgObj.height);
+            ctx.fillStyle = "#666";
+            ctx.font = "16px Arial";
+            ctx.textAlign = "center";
+            ctx.fillText(
+              `测试图片${index + 1} 未加载`,
+              imgObj.x + imgObj.width / 2,
+              imgObj.y + imgObj.height / 2
+            );
+            ctx.textAlign = "left";
+          }
+        });
+
+        // 尝试保存原始图像数据（用于滤镜功能）
+        try {
+          originalImageData = ctx.getImageData(
+            0,
+            0,
+            canvas.width,
+            canvas.height
+          );
+        } catch (error) {
+          console.warn("无法保存图像数据，可能存在跨域问题:", error);
+          originalImageData = null;
+        }
+
+        // 重新绘制签名
+        redrawSignature();
+      }
+
+      // 重新绘制签名
+      function redrawSignature() {
+        ctx.strokeStyle = "#ff0000";
+        ctx.lineWidth = 3;
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+
+        signatureStrokes.forEach((stroke) => {
+          if (stroke.type === "draw") {
+            ctx.beginPath();
+            ctx.moveTo(stroke.fromX, stroke.fromY);
+            ctx.lineTo(stroke.toX, stroke.toY);
+            ctx.stroke();
+          }
+        });
+      }
+
+      // 检查点击位置是否在某个图片内
+      function getImageAtPosition(x, y) {
+        for (let i = imageObjects.length - 1; i >= 0; i--) {
+          const img = imageObjects[i];
+          if (
+            x >= img.x &&
+            x <= img.x + img.width &&
+            y >= img.y &&
+            y <= img.y + img.height
+          ) {
+            return i;
+          }
+        }
+        return -1;
+      }
+
+      // 鼠标按下事件
+      canvas.addEventListener("mousedown", function (e) {
+        const rect = canvas.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const y = e.clientY - rect.top;
+
+        if (isDrawingMode) {
+          // 画笔模式
+          isDrawing = true;
+          lastX = x;
+          lastY = y;
+          signatureStrokes.push({ type: "start", x: x, y: y });
+          return;
+        }
+
+        if (isColorPickerActive) return;
+
+        dragIndex = getImageAtPosition(x, y);
+        if (dragIndex !== -1) {
+          isDragging = true;
+          dragStartX = x - imageObjects[dragIndex].x;
+          dragStartY = y - imageObjects[dragIndex].y;
+          canvas.style.cursor = "move";
+        }
+      });
+
+      // 鼠标移动事件
+      canvas.addEventListener("mousemove", function (e) {
+        const rect = canvas.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const y = e.clientY - rect.top;
+
+        if (isDrawingMode && isDrawing) {
+          // 画笔绘制
+          ctx.strokeStyle = "#ff0000";
+          ctx.lineWidth = 3;
+          ctx.lineCap = "round";
+          ctx.lineJoin = "round";
+
+          ctx.beginPath();
+          ctx.moveTo(lastX, lastY);
+          ctx.lineTo(x, y);
+          ctx.stroke();
+
+          signatureStrokes.push({
+            type: "draw",
+            fromX: lastX,
+            fromY: lastY,
+            toX: x,
+            toY: y,
+          });
+          lastX = x;
+          lastY = y;
+          return;
+        }
+
+        if (isDragging && dragIndex !== -1) {
+          // 拖拽移动图片
+          imageObjects[dragIndex].x = x - dragStartX;
+          imageObjects[dragIndex].y = y - dragStartY;
+
+          // 限制在画布范围内
+          imageObjects[dragIndex].x = Math.max(
+            0,
+            Math.min(
+              canvas.width - imageObjects[dragIndex].width,
+              imageObjects[dragIndex].x
+            )
+          );
+          imageObjects[dragIndex].y = Math.max(
+            0,
+            Math.min(
+              canvas.height - imageObjects[dragIndex].height,
+              imageObjects[dragIndex].y
+            )
+          );
+
+          drawImages();
+        } else if (!isColorPickerActive && !isDrawingMode) {
+          // 悬停效果
+          const hoverIndex = getImageAtPosition(x, y);
+          canvas.style.cursor = hoverIndex !== -1 ? "pointer" : "default";
+        }
+      });
+
+      // 鼠标抬起事件
+      canvas.addEventListener("mouseup", function (e) {
+        if (isDrawingMode && isDrawing) {
+          isDrawing = false;
+          signatureStrokes.push({ type: "end" });
+          return;
+        }
+
+        if (isDragging) {
+          isDragging = false;
+          dragIndex = -1;
+          canvas.style.cursor = "default";
+
+          // 更新原始图像数据
+          try {
+            originalImageData = ctx.getImageData(
+              0,
+              0,
+              canvas.width,
+              canvas.height
+            );
+          } catch (error) {
+            console.warn("无法更新图像数据:", error);
+          }
+        }
+      });
+
+      // 功能1: 保存画布为图片
+      function saveCanvas() {
+        const dataURL = canvas.toDataURL("image/png", 0.92);
+        const link = document.createElement("a");
+        link.download = "canvas-image.png";
+        link.href = dataURL;
+        link.click();
+      }
+
+      // 功能2: 黑白滤镜
+      function applyBlackWhiteFilter() {
+        if (!originalImageData) {
+          alert("图像数据不可用，请确保图片已正确加载");
+          return;
+        }
+
+        try {
+          const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+          const data = imageData.data;
+
+          // 应用灰度滤镜
+          for (let i = 0; i < data.length; i += 4) {
+            const red = data[i];
+            const green = data[i + 1];
+            const blue = data[i + 2];
+
+            // 使用加权平均计算灰度值
+            const gray = Math.round(0.299 * red + 0.587 * green + 0.114 * blue);
+
+            data[i] = gray; // Red
+            data[i + 1] = gray; // Green
+            data[i + 2] = gray; // Blue
+            // data[i + 3] 是 alpha，保持不变
+          }
+
+          ctx.putImageData(imageData, 0, 0);
+        } catch (error) {
+          console.error("应用滤镜时出错:", error);
+          alert("由于安全限制，无法应用滤镜。请尝试通过HTTP服务器访问页面。");
+        }
+      }
+
+      // 重置到原始图像
+      function resetToOriginal() {
+        if (originalImageData) {
+          try {
+            ctx.putImageData(originalImageData, 0, 0);
+          } catch (error) {
+            console.error("重置图像时出错:", error);
+            // 如果putImageData失败，重新绘制图片
+            drawImages();
+          }
+        } else {
+          drawImages();
+        }
+      }
+
+      // 功能3: 拾色器
+      function toggleColorPicker() {
+        isColorPickerActive = !isColorPickerActive;
+        isDrawingMode = false; // 关闭画笔模式
+        const colorPickerDiv = document.getElementById("colorPicker");
+
+        if (isColorPickerActive) {
+          colorPickerDiv.style.display = "block";
+          canvas.style.cursor = "crosshair";
+        } else {
+          colorPickerDiv.style.display = "none";
+          canvas.style.cursor = "default";
+        }
+      }
+
+      // 功能4: 画笔签名
+      function toggleDrawing() {
+        isDrawingMode = !isDrawingMode;
+        isColorPickerActive = false; // 关闭拾色器模式
+        const colorPickerDiv = document.getElementById("colorPicker");
+        colorPickerDiv.style.display = "none";
+
+        if (isDrawingMode) {
+          canvas.style.cursor = "crosshair";
+        } else {
+          canvas.style.cursor = "default";
+        }
+      }
+
+      // 功能5: 清除签名
+      function clearSignature() {
+        signatureStrokes = [];
+        drawImages(); // 重新绘制图片，不包括签名
+      }
+
+      // 点击画布获取颜色
+      canvas.addEventListener("click", function (e) {
+        if (!isColorPickerActive) return;
+
+        try {
+          const rect = canvas.getBoundingClientRect();
+          const x = Math.floor(e.clientX - rect.left);
+          const y = Math.floor(e.clientY - rect.top);
+
+          // 获取点击位置的像素数据
+          const imageData = ctx.getImageData(x, y, 1, 1);
+          const data = imageData.data;
+          const red = data[0];
+          const green = data[1];
+          const blue = data[2];
+
+          // 转换为16进制颜色值
+          const hexColor =
+            "#" +
+            red.toString(16).padStart(2, "0") +
+            green.toString(16).padStart(2, "0") +
+            blue.toString(16).padStart(2, "0");
+
+          // 显示颜色值
+          document.getElementById("colorValue").textContent = hexColor;
+          document.getElementById("colorDisplay").style.backgroundColor =
+            hexColor;
+        } catch (error) {
+          console.error("获取颜色时出错:", error);
+          alert(
+            "由于安全限制，无法获取颜色信息。请尝试通过HTTP服务器访问页面。"
+          );
+        }
+      });
+
+      // 添加重置按钮功能
+      const resetBtn = document.createElement("button");
+      resetBtn.textContent = "重置原图";
+      resetBtn.onclick = resetToOriginal;
+      document.querySelector(".button-group").appendChild(resetBtn);
+    </script>
+  </body>
+</html>

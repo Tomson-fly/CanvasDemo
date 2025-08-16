@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>星空连线效果</title>
+    <style>
+      body {
+        margin: 0;
+        padding: 0;
+        background: #ffffff;
+        font-family: Arial, sans-serif;
+        overflow: hidden;
+      }
+
+      canvas {
+        display: block;
+        cursor: default;
+      }
+
+      .title {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        color: #e91e63;
+        font-size: 48px;
+        font-weight: 300;
+        text-align: center;
+        z-index: 10;
+        pointer-events: none;
+        text-shadow: 0 0 10px rgba(233, 30, 99, 0.3);
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="starCanvas"></canvas>
+    <div class="title">动态粒子效果</div>
+
+    <script>
+      const canvas = document.getElementById("starCanvas");
+      const ctx = canvas.getContext("2d");
+
+      // 设置Canvas尺寸
+      function resizeCanvas() {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+      }
+      resizeCanvas();
+      window.addEventListener("resize", resizeCanvas);
+
+      // 粒子数组
+      const particles = [];
+      const numParticles = 80;
+      const maxDistance = 100; // 连线最大距离
+
+      // 鼠标位置
+      let mouse = {
+        x: canvas.width / 2,
+        y: canvas.height / 2,
+      };
+
+      // 粒子类
+      class Particle {
+        constructor() {
+          this.x = Math.random() * canvas.width;
+          this.y = Math.random() * canvas.height;
+          this.radius = Math.random() * 4 + 2; // 增大粒子直径
+          this.vx = (Math.random() - 0.5) * 1; // 移动速度
+          this.vy = (Math.random() - 0.5) * 1;
+          this.alpha = Math.random() * 0.5 + 0.5; // 提高透明度
+        }
+
+        update() {
+          // 移动
+          this.x += this.vx;
+          this.y += this.vy;
+
+          // 边界反弹
+          if (this.x < 0 || this.x > canvas.width) {
+            this.vx *= -1;
+          }
+          if (this.y < 0 || this.y > canvas.height) {
+            this.vy *= -1;
+          }
+
+          // 保持在边界内
+          this.x = Math.max(0, Math.min(canvas.width, this.x));
+          this.y = Math.max(0, Math.min(canvas.height, this.y));
+        }
+
+        draw() {
+          ctx.save();
+          ctx.globalAlpha = this.alpha;
+
+          // 绘制粒子阴影/光晕
+          const gradient = ctx.createRadialGradient(
+            this.x,
+            this.y,
+            0,
+            this.x,
+            this.y,
+            this.radius * 3
+          );
+          gradient.addColorStop(0, "rgba(233, 30, 99, 0.8)"); // 亮粉色
+          gradient.addColorStop(0.5, "rgba(233, 30, 99, 0.4)"); // 亮粉色半透明
+          gradient.addColorStop(1, "rgba(233, 30, 99, 0)");
+
+          ctx.fillStyle = gradient;
+          ctx.beginPath();
+          ctx.arc(this.x, this.y, this.radius * 3, 0, Math.PI * 2);
+          ctx.fill();
+
+          // 绘制粒子核心
+          ctx.fillStyle = "#e91e63"; // 亮粉色
+          ctx.beginPath();
+          ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.restore();
+        }
+      }
+
+      // 初始化粒子
+      for (let i = 0; i < numParticles; i++) {
+        particles.push(new Particle());
+      }
+
+      // 绘制连线
+      function drawConnections() {
+        // 粒子之间的连线
+        for (let i = 0; i < particles.length; i++) {
+          for (let j = i + 1; j < particles.length; j++) {
+            const dx = particles[i].x - particles[j].x;
+            const dy = particles[i].y - particles[j].y;
+            const distance = Math.sqrt(dx * dx + dy * dy);
+
+            if (distance < maxDistance) {
+              const opacity = (1 - distance / maxDistance) * 0.4;
+              ctx.strokeStyle = `rgba(233, 30, 99, ${opacity})`; // 亮粉色连线
+              ctx.lineWidth = 1.2;
+              ctx.beginPath();
+              ctx.moveTo(particles[i].x, particles[i].y);
+              ctx.lineTo(particles[j].x, particles[j].y);
+              ctx.stroke();
+            }
+          }
+        }
+
+        // 鼠标到附近粒子的连线
+        for (let particle of particles) {
+          const dx = mouse.x - particle.x;
+          const dy = mouse.y - particle.y;
+          const distance = Math.sqrt(dx * dx + dy * dy);
+
+          if (distance < maxDistance * 1.2) {
+            const opacity = (1 - distance / (maxDistance * 1.2)) * 0.7;
+
+            ctx.strokeStyle = `rgba(233, 30, 99, ${opacity})`; // 亮粉色
+            ctx.lineWidth = opacity * 2.5;
+            ctx.beginPath();
+            ctx.moveTo(mouse.x, mouse.y);
+            ctx.lineTo(particle.x, particle.y);
+            ctx.stroke();
+
+            // 在粒子处绘制高亮效果
+            ctx.save();
+            ctx.globalAlpha = opacity;
+            ctx.fillStyle = "#f06292"; // 浅粉色
+            ctx.beginPath();
+            ctx.arc(
+              particle.x,
+              particle.y,
+              particle.radius + 2,
+              0,
+              Math.PI * 2
+            );
+            ctx.fill();
+            ctx.restore();
+          }
+        }
+      }
+
+      // 绘制鼠标光标效果
+      function drawMouseEffect() {
+        ctx.save();
+
+        // 鼠标处的光晕
+        const gradient = ctx.createRadialGradient(
+          mouse.x,
+          mouse.y,
+          0,
+          mouse.x,
+          mouse.y,
+          25
+        );
+        gradient.addColorStop(0, "rgba(233, 30, 99, 0.5)"); // 亮粉色
+        gradient.addColorStop(0.5, "rgba(233, 30, 99, 0.3)");
+        gradient.addColorStop(1, "rgba(233, 30, 99, 0)");
+
+        ctx.fillStyle = gradient;
+        ctx.beginPath();
+        ctx.arc(mouse.x, mouse.y, 25, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 鼠标中心点
+        ctx.fillStyle = "rgba(233, 30, 99, 0.9)"; // 亮粉色
+        ctx.beginPath();
+        ctx.arc(mouse.x, mouse.y, 1.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+      }
+
+      // 动画循环
+      function animate() {
+        // 清空画布，创建白色背景
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        // 更新和绘制粒子
+        for (let particle of particles) {
+          particle.update();
+          particle.draw();
+        }
+
+        // 绘制连线
+        drawConnections();
+
+        // 绘制鼠标效果
+        drawMouseEffect();
+
+        requestAnimationFrame(animate);
+      }
+
+      // 鼠标移动事件
+      canvas.addEventListener("mousemove", (e) => {
+        const rect = canvas.getBoundingClientRect();
+        mouse.x = e.clientX - rect.left;
+        mouse.y = e.clientY - rect.top;
+      });
+
+      // 开始动画
+      animate();
+    </script>
+  </body>
+</html>

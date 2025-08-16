@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Canvas基本图形绘制</title>
+    <style>
+      body {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        min-height: 100vh;
+        margin: 0;
+        background-color: #f0f0f0;
+      }
+      canvas {
+        border: 2px solid #333;
+        background-color: white;
+        margin: 10px;
+      }
+      h3 {
+        margin: 10px 0 5px 0;
+        color: #333;
+      }
+    </style>
+  </head>
+  <body>
+    <div>
+      <h3>基本图形绘制</h3>
+      <canvas id="myCanvas" width="500" height="400">文字不显示</canvas>
+    </div>
+
+    <div>
+      <h3>文本绘制API</h3>
+      <canvas id="textCanvas" width="600" height="300">文字不显示</canvas>
+    </div>
+
+    <script>
+      const canvas = document.getElementById("myCanvas");
+      // 获取上下文，2d表示二维上下文，webgl表示三维上下文
+      const ctx = canvas.getContext("2d");
+
+      // 线条
+      ctx.strokeStyle = "#DDA0DD";
+      ctx.lineWidth = 4;
+      // 每次调用 beginPath，子路径组都会被重置，然后可以绘制新的图形。
+      ctx.beginPath();
+      // 绘制一条从(50, 320)到(450, 320)的直线
+      ctx.moveTo(50, 320);
+      ctx.lineTo(450, 320);
+      ctx.stroke();
+      // closePath 方法，它会尝试用直线连接当前端点与起始端点来关闭路径，
+      // 但如果图形已经关闭，这一步什么也没有。
+      // ctx.closePath();
+
+      // 空心矩形
+      ctx.strokeStyle = "#FF6B6B";
+      ctx.lineWidth = 3;
+      ctx.strokeRect(50, 50, 120, 80);
+
+      // 实心矩形
+      ctx.fillStyle = "#4ECDC4";
+      ctx.fillRect(220, 50, 120, 80);
+
+      // 空心圆形
+      ctx.strokeStyle = "#45B7D1";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(110, 220, 50, 0, 2 * Math.PI);
+      ctx.stroke();
+
+      // 实心圆形
+      ctx.fillStyle = "#96CEB4";
+      ctx.beginPath();
+      ctx.arc(280, 220, 50, 0, 2 * Math.PI);
+      ctx.fill();
+
+      // 三角形（空心）
+      ctx.strokeStyle = "#FFEAA7";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(400, 80);
+      ctx.lineTo(450, 150);
+      ctx.lineTo(350, 150);
+      ctx.closePath();
+      ctx.stroke();
+
+      // 椭圆（实心）
+      ctx.fillStyle = "#FF7675";
+      ctx.beginPath();
+      ctx.ellipse(400, 250, 60, 35, 0, 0, 2 * Math.PI);
+      ctx.fill();
+
+      // 文本绘制Canvas
+      const textCanvas = document.getElementById("textCanvas");
+      const textCtx = textCanvas.getContext("2d");
+
+      // 第一段文字 - 填充文字
+      textCtx.font = "30px Arial";
+      textCtx.fillStyle = "#2E86AB";
+      textCtx.textAlign = "left";
+      textCtx.textBaseline = "top";
+      textCtx.fillText("Hello Canvas!", 50, 50);
+
+      // 第二段文字 - 描边文字
+      textCtx.font = "24px Georgia";
+      textCtx.strokeStyle = "#A23B72";
+      textCtx.lineWidth = 2;
+      textCtx.textAlign = "center";
+      textCtx.strokeText("Stroke Text", 300, 100);
+
+      // 第三段文字 - 带阴影的文字
+      textCtx.font = "bold 28px Times";
+      textCtx.fillStyle = "#F18F01";
+      textCtx.textAlign = "right";
+      textCtx.shadowColor = "#333";
+      textCtx.shadowOffsetX = 3;
+      textCtx.shadowOffsetY = 3;
+      textCtx.shadowBlur = 5;
+      textCtx.fillText("Shadow Text", 550, 150);
+
+      // 重置阴影
+      textCtx.shadowColor = "transparent";
+
+      // 测量文本宽度
+      const text = "Measured Text";
+      textCtx.font = "20px Courier";
+      const metrics = textCtx.measureText(text);
+      textCtx.fillStyle = "#666";
+      textCtx.textAlign = "left";
+      textCtx.fillText(text, 50, 220);
+
+      // 显示测量结果
+      console.log("TextMetrics:", metrics);
+      console.log("Width:", metrics.width);
+    </script>
+  </body>
+</html>
